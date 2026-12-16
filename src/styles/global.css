@@ -253,6 +253,12 @@ select option { background: var(--wf-bg-2); }
 .toolbar button { min-width: 2.2rem; padding: .3rem .55rem; border-radius: 6px; border: 1px solid transparent; background: none; color: var(--wf-fg); font: inherit; font-size: .875rem; cursor: pointer; }
 .toolbar button:hover { background: var(--wf-surface-hover); }
 .toolbar button[aria-pressed="true"] { background: var(--wf-blue); color: #fff; }
+.toolbar .toolbar-image { margin-left: auto; border-color: var(--wf-blue); color: var(--wf-blue); background: var(--wf-surface); font-weight: 600; }
+.toolbar .toolbar-image:hover { background: var(--wf-blue); color: #fff; }
+input[type="file"] { font: inherit; font-size: .875rem; color: var(--wf-fg-dim); }
+input[type="file"]::file-selector-button { margin-right: .75rem; padding: .55rem 1rem; border-radius: 8px; border: 1px solid var(--wf-blue); background: var(--wf-surface); color: var(--wf-blue); font: inherit; font-weight: 600; cursor: pointer; }
+input[type="file"]::file-selector-button:hover { background: var(--wf-blue); color: #fff; }
+input[type="file"]:focus-visible { outline: 2px solid var(--wf-blue); outline-offset: 2px; border-radius: 8px; }
 .editor { min-height: 280px; padding: .75rem 1rem; border: 1px solid var(--wf-border-strong); border-radius: 0 0 8px 8px; background: var(--wf-surface); }
 .editor .ProseMirror { outline: none; min-height: 260px; }
 .editor h2 { font-size: 1.4rem; font-weight: 600; margin: 1rem 0 .5rem; }
