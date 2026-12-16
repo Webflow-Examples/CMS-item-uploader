@@ -1,0 +1,483 @@
+---
+import Layout from '../layouts/Layout.astro';
+import { publicConfig, missingConfig } from '../lib/config';
+import { TITLE_SOFT_MAX, SUMMARY_SOFT_MIN, SUMMARY_SOFT_MAX } from '../lib/shared';
+
+const { allowedEmailDomain } = publicConfig();
+const missing = missingConfig();
+const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+---
+
+<Layout title="New blog post">
+  <h1>Submit a blog post</h1>
+  <p class="intro">
+    This creates a <strong>draft</strong> in the Gruppo Retreats Blogs collection. Nothing is published.
+    An editor reviews and publishes it in Webflow.
+  </p>
+
+  {missing.length > 0 && (
+    <div class="notice notice-err" role="alert">Server is missing configuration: {missing.join(', ')}.</div>
+  )}
+
+  <div id="result" tabindex="-1"></div>
+
+  <form id="post-form" novalidate data-base={base} data-allowed-domain={allowedEmailDomain}>
+    <div class="field">
+      <label for="email">Your email <span class="req" aria-hidden="true">*</span></label>
+      <input id="email" name="email" type="email" autocomplete="email" required aria-describedby="email-hint email-error" />
+      <p class="hint" id="email-hint">
+        Recorded in the upload log so we know who submitted. This is not the byline and is not verified.
+        {allowedEmailDomain && <> Use an @{allowedEmailDomain} address.</>}
+      </p>
+      <p class="error" id="email-error"></p>
+    </div>
+
+    <div class="field">
+      <label for="title">Title <span class="req" aria-hidden="true">*</span></label>
+      <input id="title" name="title" type="text" required maxlength="256" aria-describedby="title-hint title-warn title-error" />
+      <p class="hint" id="title-hint">A specific, reader-facing headline. Aim for {TITLE_SOFT_MAX} characters or fewer.</p>
+      <p class="warn" id="title-warn" aria-live="polite"></p>
+      <p class="error" id="title-error"></p>
+    </div>
+
+    <div class="field">
+      <label for="subheading">Subheading <span class="req" aria-hidden="true">*</span></label>
+      <input id="subheading" name="subheading" type="text" required aria-describedby="subheading-hint subheading-error" />
+      <p class="hint" id="subheading-hint">1–2 lines. Add the reader benefit or angle. Do not repeat the title.</p>
+      <p class="error" id="subheading-error"></p>
+    </div>
+
+    <div class="field">
+      <label for="author">Author <span class="req" aria-hidden="true">*</span></label>
+      <select id="author" name="author" required aria-describedby="author-hint author-error">
+        <option value="">Loading authors…</option>
+      </select>
+      <p class="hint" id="author-hint">The byline. Pick the person who wrote the article.</p>
+      <p class="error" id="author-error"></p>
+    </div>
+
+    <div class="field">
+      <label for="lede">Lede <span class="req" aria-hidden="true">*</span></label>
+      <input id="lede" name="lede" type="text" required aria-describedby="lede-hint lede-error" />
+      <p class="hint" id="lede-hint">2–3 sentences that frame the topic and give a reason to keep reading.</p>
+      <p class="error" id="lede-error"></p>
+    </div>
+
+    <div class="field">
+      <span class="label" id="mainContent-label">Main content <span class="req" aria-hidden="true">*</span></span>
+      <div class="toolbar" role="toolbar" aria-label="Formatting" aria-controls="editor">
+        <button type="button" data-cmd="h2" aria-pressed="false" title="Heading 2">H2</button>
+        <button type="button" data-cmd="h3" aria-pressed="false" title="Heading 3">H3</button>
+        <button type="button" data-cmd="bold" aria-pressed="false" title="Bold"><strong>B</strong></button>
+        <button type="button" data-cmd="italic" aria-pressed="false" title="Italic"><em>I</em></button>
+        <button type="button" data-cmd="link" aria-pressed="false" title="Link">Link</button>
+        <button type="button" data-cmd="bulletList" aria-pressed="false" title="Bullet list">• List</button>
+        <button type="button" data-cmd="orderedList" aria-pressed="false" title="Numbered list">1. List</button>
+        <button type="button" data-cmd="blockquote" aria-pressed="false" title="Quote">Quote</button>
+        <button type="button" data-cmd="image" title="Insert image">Image</button>
+      </div>
+      <div id="editor" class="editor"></div>
+      <input type="file" id="inline-image-file" class="sr-only" accept="image/jpeg,image/png,image/webp,image/gif" tabindex="-1" aria-hidden="true" />
+      <p class="hint" id="mainContent-hint">
+        Use H2 and H3 headings and lists so readers can scan. Every image needs alt text. Images upload to Webflow when you insert them.
+      </p>
+      <p class="warn" id="mainContent-status" aria-live="polite"></p>
+      <p class="error" id="mainContent-error"></p>
+    </div>
+
+    <div class="field">
+      <label for="thumbnail">Thumbnail image</label>
+      <input id="thumbnail" name="thumbnail" type="file" accept="image/jpeg,image/png,image/webp,image/gif" aria-describedby="thumbnail-hint thumbnail-error" />
+      <p class="hint" id="thumbnail-hint">Optional. JPG, PNG, WebP, or GIF, 4 MB max. Recommended 1200×630 or larger.</p>
+      <p class="warn" id="thumbnail-warn" aria-live="polite"></p>
+      <p class="error" id="thumbnail-error"></p>
+      <img id="thumbnail-preview" class="thumb-preview" alt="Thumbnail preview" hidden />
+      <div class="field" id="thumbnail-alt-wrap" hidden style="margin-top:.75rem">
+        <label for="thumbnailAlt">Thumbnail alt text</label>
+        <input id="thumbnailAlt" name="thumbnailAlt" type="text" aria-describedby="thumbnailAlt-hint" />
+        <p class="hint" id="thumbnailAlt-hint">Describe the image. If empty, the title is used.</p>
+      </div>
+    </div>
+
+    <div class="field">
+      <label for="readingTime">Reading time (minutes) <span class="req" aria-hidden="true">*</span></label>
+      <div class="row">
+        <input id="readingTime" name="readingTime" type="number" min="1" step="1" required style="max-width:8rem" aria-describedby="readingTime-hint readingTime-error" />
+        <button type="button" class="btn" id="recalc-reading">Recalculate</button>
+      </div>
+      <p class="hint" id="readingTime-hint">Calculated from the body (words ÷ 250, rounded up). You can change it.</p>
+      <p class="error" id="readingTime-error"></p>
+    </div>
+
+    <div class="field">
+      <label for="summary">Summary <span class="req" aria-hidden="true">*</span></label>
+      <textarea id="summary" name="summary" rows="3" required aria-describedby="summary-hint summary-count summary-error"></textarea>
+      <p class="hint" id="summary-hint">Shown in search results and social shares. Aim for {SUMMARY_SOFT_MIN}–{SUMMARY_SOFT_MAX} characters. Do not copy the lede.</p>
+      <p class="hint" id="summary-count" aria-live="polite">0 characters</p>
+      <p class="error" id="summary-error"></p>
+    </div>
+
+    <div class="field">
+      <label for="newDate">Publish date</label>
+      <input id="newDate" name="newDate" type="date" style="max-width:12rem" aria-describedby="newDate-hint newDate-error" />
+      <p class="hint" id="newDate-hint">Optional. Sets the post's date field. It does not schedule publishing.</p>
+      <p class="error" id="newDate-error"></p>
+    </div>
+
+    <div class="field">
+      <label for="slug">Slug <span class="req" aria-hidden="true">*</span></label>
+      <input id="slug" name="slug" type="text" required maxlength="256" aria-describedby="slug-hint slug-warn slug-error" />
+      <p class="hint" id="slug-hint">Made from the title. Lowercase letters, numbers, and hyphens. You can change it.</p>
+      <p class="warn" id="slug-warn" aria-live="polite"></p>
+      <p class="error" id="slug-error"></p>
+    </div>
+
+    <p class="hint" style="margin-bottom:1rem">Title, subheading, lede, and summary should support the same article promise without copying each other.</p>
+    <button type="submit" class="btn btn-primary" id="submit-btn">Create draft</button>
+  </form>
+
+  <dialog id="link-dialog" aria-labelledby="link-dialog-title">
+    <form method="dialog">
+      <h2 id="link-dialog-title" style="font-size:1.1rem;margin:0 0 1rem">Add link</h2>
+      <div class="field">
+        <label for="link-url">URL</label>
+        <input id="link-url" type="text" placeholder="https://" />
+        <p class="error" id="link-url-error"></p>
+      </div>
+      <div class="row">
+        <button class="btn btn-primary" value="ok">Apply</button>
+        <button class="btn" value="remove" id="link-remove">Remove link</button>
+        <button class="btn" value="cancel">Cancel</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="image-dialog" aria-labelledby="image-dialog-title">
+    <form method="dialog">
+      <h2 id="image-dialog-title" style="font-size:1.1rem;margin:0 0 1rem">Image alt text</h2>
+      <div class="field">
+        <label for="image-alt">Describe the image <span class="req" aria-hidden="true">*</span></label>
+        <input id="image-alt" type="text" />
+        <p class="error" id="image-alt-error"></p>
+      </div>
+      <div class="row">
+        <button class="btn btn-primary" value="ok">Upload and insert</button>
+        <button class="btn" value="cancel">Cancel</button>
+      </div>
+    </form>
+  </dialog>
+</Layout>
+
+<script>
+  import { Editor } from '@tiptap/core';
+  import StarterKit from '@tiptap/starter-kit';
+  import Image from '@tiptap/extension-image';
+  import {
+    slugify, readingTimeFromHtml, validatePost, imageFileError,
+    TITLE_SOFT_MAX, SUMMARY_SOFT_MIN, SUMMARY_SOFT_MAX, type PostInput, type FieldErrors,
+  } from '../lib/shared';
+
+  const form = document.getElementById('post-form') as HTMLFormElement;
+  const base = form.dataset.base ?? '';
+  const allowedDomain = form.dataset.allowedDomain ?? '';
+  const $ = <T extends HTMLElement = HTMLInputElement>(id: string) => document.getElementById(id) as T;
+  const result = $<HTMLDivElement>('result');
+  const EMAIL_KEY = 'blogUpload.email';
+
+  // ---- Email memory (not identity) ----
+  try { const saved = localStorage.getItem(EMAIL_KEY); if (saved) $('email').value = saved; } catch { /* storage blocked */ }
+
+  // ---- Authors ----
+  async function loadAuthors() {
+    const sel = $<HTMLSelectElement>('author');
+    try {
+      const res = await fetch(`${base}/api/people`);
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error);
+      sel.innerHTML = '<option value="">Select an author</option>';
+      for (const p of data.people as { id: string; name: string }[]) sel.add(new Option(p.name, p.id));
+    } catch (e) {
+      sel.innerHTML = '<option value="">Could not load authors</option>';
+      setError('author', (e as Error).message || 'Could not load authors. Reload the page.');
+    }
+  }
+  loadAuthors();
+
+  // ---- Editor ----
+  const editor = new Editor({
+    element: $('editor'),
+    extensions: [
+      StarterKit.configure({
+        heading: { levels: [2, 3] },
+        code: false, codeBlock: false, strike: false, underline: false, horizontalRule: false,
+        link: { openOnClick: false, autolink: true, protocols: ['mailto'], defaultProtocol: 'https' },
+      }),
+      Image.configure({ inline: false, allowBase64: false }),
+    ],
+    editorProps: {
+      attributes: {
+        role: 'textbox', 'aria-multiline': 'true',
+        'aria-labelledby': 'mainContent-label', 'aria-describedby': 'mainContent-hint mainContent-error',
+      },
+      // Pasted or dropped image files are not uploaded; ask for the Image button instead.
+      handlePaste: (_v, ev) => blockFiles(ev.clipboardData),
+      handleDrop: (_v, ev) => blockFiles((ev as DragEvent).dataTransfer),
+    },
+    onUpdate: () => { updateReadingTime(); updateToolbar(); },
+    onSelectionUpdate: () => updateToolbar(),
+  });
+
+  function blockFiles(dt: DataTransfer | null): boolean {
+    if (dt && dt.files && dt.files.length) {
+      $('mainContent-status').textContent = 'To add an image, use the Image button so it uploads to Webflow with alt text.';
+      return true;
+    }
+    return false;
+  }
+
+  const toolbar = document.querySelector('.toolbar')!;
+  const actions: Record<string, () => void> = {
+    h2: () => editor.chain().focus().toggleHeading({ level: 2 }).run(),
+    h3: () => editor.chain().focus().toggleHeading({ level: 3 }).run(),
+    bold: () => editor.chain().focus().toggleBold().run(),
+    italic: () => editor.chain().focus().toggleItalic().run(),
+    bulletList: () => editor.chain().focus().toggleBulletList().run(),
+    orderedList: () => editor.chain().focus().toggleOrderedList().run(),
+    blockquote: () => editor.chain().focus().toggleBlockquote().run(),
+    link: openLinkDialog,
+    image: () => $('inline-image-file').click(),
+  };
+  toolbar.addEventListener('click', (ev) => {
+    const btn = (ev.target as HTMLElement).closest('button');
+    const cmd = btn?.dataset.cmd;
+    if (cmd && actions[cmd]) actions[cmd]();
+  });
+  function updateToolbar() {
+    const state: Record<string, boolean> = {
+      h2: editor.isActive('heading', { level: 2 }), h3: editor.isActive('heading', { level: 3 }),
+      bold: editor.isActive('bold'), italic: editor.isActive('italic'), link: editor.isActive('link'),
+      bulletList: editor.isActive('bulletList'), orderedList: editor.isActive('orderedList'),
+      blockquote: editor.isActive('blockquote'),
+    };
+    toolbar.querySelectorAll<HTMLButtonElement>('button[data-cmd]').forEach((b) => {
+      if (b.dataset.cmd! in state) b.setAttribute('aria-pressed', String(state[b.dataset.cmd!]));
+    });
+  }
+
+  // Link dialog
+  const linkDialog = $<HTMLDialogElement>('link-dialog');
+  function openLinkDialog() {
+    $('link-url').value = editor.getAttributes('link').href ?? '';
+    $('link-url-error').textContent = '';
+    $<HTMLButtonElement>('link-remove').hidden = !editor.isActive('link');
+    linkDialog.showModal();
+  }
+  linkDialog.addEventListener('close', () => {
+    const v = linkDialog.returnValue;
+    if (v === 'remove') editor.chain().focus().extendMarkRange('link').unsetLink().run();
+    else if (v === 'ok') {
+      let url = $('link-url').value.trim();
+      if (!url) { editor.chain().focus().extendMarkRange('link').unsetLink().run(); return; }
+      if (!/^(https?:|mailto:)/i.test(url)) url = 'https://' + url;
+      try { new URL(url); } catch { return; }
+      editor.chain().focus().extendMarkRange('link').setLink({ href: url }).run();
+    } else editor.commands.focus();
+  });
+
+  // Inline image: pick file -> ask alt -> upload -> insert hosted URL
+  const imageDialog = $<HTMLDialogElement>('image-dialog');
+  let pendingImage: File | null = null;
+  $('inline-image-file').addEventListener('change', (ev) => {
+    const input = ev.target as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = '';
+    if (!file) return;
+    const err = imageFileError(file);
+    if (err) { $('mainContent-status').textContent = err; return; }
+    pendingImage = file;
+    $('image-alt').value = '';
+    $('image-alt-error').textContent = '';
+    imageDialog.showModal();
+  });
+  imageDialog.querySelector('form')!.addEventListener('submit', (ev) => {
+    const submitter = (ev as SubmitEvent).submitter as HTMLButtonElement | null;
+    if (submitter?.value === 'ok' && !$('image-alt').value.trim()) {
+      ev.preventDefault();
+      $('image-alt-error').textContent = 'Alt text is required.';
+      $('image-alt').focus();
+    }
+  });
+  imageDialog.addEventListener('close', async () => {
+    const file = pendingImage; pendingImage = null;
+    if (imageDialog.returnValue !== 'ok' || !file) { editor.commands.focus(); return; }
+    const alt = $('image-alt').value.trim();
+    const status = $('mainContent-status');
+    status.textContent = `Uploading ${file.name}…`;
+    try {
+      const fd = new FormData(); fd.append('file', file);
+      const res = await fetch(`${base}/api/images`, { method: 'POST', body: fd });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Upload failed.');
+      editor.chain().focus().setImage({ src: data.url, alt }).run();
+      status.textContent = '';
+    } catch (e) {
+      status.textContent = `Image not added: ${(e as Error).message}`;
+    }
+  });
+
+  // ---- Reading time ----
+  let readingTouched = false;
+  function updateReadingTime() {
+    if (!readingTouched) $('readingTime').value = String(readingTimeFromHtml(editor.getHTML()));
+  }
+  $('readingTime').addEventListener('input', () => { readingTouched = true; });
+  $('recalc-reading').addEventListener('click', () => { readingTouched = false; updateReadingTime(); });
+  updateReadingTime();
+
+  // ---- Title / slug ----
+  let slugTouched = false;
+  $('title').addEventListener('input', () => {
+    const t = $('title').value;
+    $('title-warn').textContent = t.length > TITLE_SOFT_MAX ? `${t.length} characters. Over ${TITLE_SOFT_MAX} may be cut off in search results.` : '';
+    if (!slugTouched) { $('slug').value = slugify(t); $('slug-warn').textContent = ''; }
+  });
+  $('slug').addEventListener('input', () => { slugTouched = true; $('slug-warn').textContent = ''; });
+  $('slug').addEventListener('change', checkSlug);
+  $('title').addEventListener('change', () => { if (!slugTouched) checkSlug(); });
+
+  async function checkSlug() {
+    const slug = $('slug').value.trim();
+    if (!slug) return;
+    try {
+      const res = await fetch(`${base}/api/slug-check?slug=${encodeURIComponent(slug)}`);
+      const data = await res.json();
+      if (data.taken) showSlugSuggestion(slug, data.suggestion);
+    } catch { /* checked again on submit */ }
+  }
+  function showSlugSuggestion(slug: string, suggestion: string | null) {
+    const warn = $('slug-warn');
+    warn.textContent = `"${slug}" is already used by another blog post.`;
+    if (suggestion) {
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'btn-link'; b.textContent = `Use "${suggestion}"`;
+      b.addEventListener('click', () => { $('slug').value = suggestion; slugTouched = true; warn.textContent = ''; setError('slug', ''); $('slug').focus(); });
+      warn.append(' ', b);
+    }
+  }
+
+  // ---- Summary counter ----
+  $<HTMLTextAreaElement>('summary').addEventListener('input', () => {
+    const n = $<HTMLTextAreaElement>('summary').value.trim().length;
+    const note = n < SUMMARY_SOFT_MIN ? ` (aim for at least ${SUMMARY_SOFT_MIN})` : n > SUMMARY_SOFT_MAX ? ` (over ${SUMMARY_SOFT_MAX})` : '';
+    $('summary-count').textContent = `${n} characters${note}`;
+  });
+
+  // ---- Thumbnail ----
+  let previewUrl = '';
+  $('thumbnail').addEventListener('change', () => {
+    const file = $('thumbnail').files?.[0];
+    const img = $<HTMLImageElement>('thumbnail-preview');
+    if (previewUrl) URL.revokeObjectURL(previewUrl);
+    $('thumbnail-warn').textContent = '';
+    setError('thumbnail', '');
+    if (!file) { img.hidden = true; $('thumbnail-alt-wrap').hidden = true; return; }
+    const err = imageFileError(file);
+    if (err) { setError('thumbnail', err); img.hidden = true; return; }
+    previewUrl = URL.createObjectURL(file);
+    img.src = previewUrl; img.hidden = false;
+    $('thumbnail-alt-wrap').hidden = false;
+    img.onload = () => {
+      if (img.naturalWidth < 1200 || img.naturalHeight < 630) {
+        $('thumbnail-warn').textContent = `This image is ${img.naturalWidth}×${img.naturalHeight}. 1200×630 or larger is recommended.`;
+      }
+    };
+  });
+
+  // ---- Errors ----
+  const FIELDS = ['email', 'title', 'subheading', 'author', 'lede', 'mainContent', 'thumbnail', 'readingTime', 'summary', 'newDate', 'slug'] as const;
+  function setError(field: string, msg: string) {
+    const el = $(`${field}-error`);
+    if (el) el.textContent = msg;
+    const input = field === 'mainContent' ? $('editor').querySelector('.ProseMirror') : $(field);
+    if (input) msg ? input.setAttribute('aria-invalid', 'true') : input.removeAttribute('aria-invalid');
+  }
+  function showErrors(errors: FieldErrors) {
+    FIELDS.forEach((f) => setError(f, errors[f] ?? ''));
+    const first = FIELDS.find((f) => errors[f]);
+    if (first) (first === 'mainContent' ? editor.commands.focus() : $(first).focus());
+  }
+  function showResult(kind: 'ok' | 'err', html: string) {
+    result.className = `notice notice-${kind}`;
+    result.setAttribute('role', kind === 'err' ? 'alert' : 'status');
+    result.innerHTML = html;
+    result.focus();
+  }
+  const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
+
+  // ---- Submit ----
+  form.addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    const post: PostInput = {
+      email: $('email').value.trim(),
+      title: $('title').value.trim(),
+      subheading: $('subheading').value.trim(),
+      author: $<HTMLSelectElement>('author').value,
+      lede: $('lede').value.trim(),
+      mainContent: editor.isEmpty ? '' : editor.getHTML(),
+      readingTime: Number($('readingTime').value),
+      summary: $<HTMLTextAreaElement>('summary').value.trim(),
+      newDate: $('newDate').value,
+      slug: $('slug').value.trim(),
+    };
+    const errors = validatePost(post, allowedDomain);
+    const thumb = $('thumbnail').files?.[0];
+    if (thumb) { const te = imageFileError(thumb); if (te) errors.thumbnail = te; }
+    showErrors(errors);
+    if (Object.keys(errors).length) {
+      showResult('err', 'Some fields need attention. Fix the highlighted fields and try again.');
+      showErrors(errors);
+      return;
+    }
+    try { localStorage.setItem(EMAIL_KEY, post.email); } catch { /* storage blocked */ }
+
+    const btn = $<HTMLButtonElement>('submit-btn');
+    btn.disabled = true; btn.textContent = 'Creating draft…';
+    try {
+      const fd = new FormData();
+      fd.append('post', JSON.stringify({ ...post, thumbnailAlt: $('thumbnailAlt').value.trim() }));
+      if (thumb) fd.append('thumbnail', thumb);
+      const res = await fetch(`${base}/api/submit`, { method: 'POST', body: fd });
+      const data = await res.json().catch(() => ({ ok: false, error: `Server error (${res.status}).` }));
+      if (data.ok) {
+        const link = data.cmsUrl ? ` <a href="${esc(data.cmsUrl)}" target="_blank" rel="noopener noreferrer">Open it in the Webflow CMS</a>.` : '';
+        showResult('ok', `Draft created: <strong>${esc(data.name)}</strong> (item ${esc(data.itemId)}). It is not published.${link}
+          <br><button type="button" class="btn-link" id="new-post">Start a new post</button>`);
+        $('new-post').addEventListener('click', resetForm);
+        form.hidden = true;
+      } else {
+        showResult('err', esc(data.error || 'The draft was not created.') + ' Your work is still in the form.');
+        if (data.fieldErrors) showErrors(data.fieldErrors);
+        if (data.suggestedSlug !== undefined) showSlugSuggestion(post.slug, data.suggestedSlug);
+      }
+    } catch {
+      showResult('err', 'Could not reach the server. Your work is still in the form. Try again.');
+    } finally {
+      btn.disabled = false; btn.textContent = 'Create draft';
+    }
+  });
+
+  function resetForm() {
+    const email = $('email').value;
+    form.reset();
+    $('email').value = email;
+    editor.commands.clearContent();
+    slugTouched = false; readingTouched = false; updateReadingTime();
+    $<HTMLImageElement>('thumbnail-preview').hidden = true;
+    $('thumbnail-alt-wrap').hidden = true;
+    ['title-warn', 'slug-warn', 'thumbnail-warn', 'mainContent-status'].forEach((id) => ($(id).textContent = ''));
+    $('summary-count').textContent = '0 characters';
+    result.className = ''; result.innerHTML = '';
+    form.hidden = false;
+    $('title').focus();
+  }
+</script>

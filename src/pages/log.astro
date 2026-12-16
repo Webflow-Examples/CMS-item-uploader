@@ -1,0 +1,90 @@
+---
+import Layout from '../layouts/Layout.astro';
+import { readLog, type LogRow } from '../lib/log';
+import { cmsItemUrl, config } from '../lib/config';
+
+const PAGE_SIZE = 25;
+const q = Astro.url.searchParams;
+const email = (q.get('email') ?? '').trim();
+const status = q.get('status') ?? '';
+const page = Math.max(1, Number.parseInt(q.get('page') ?? '1', 10) || 1);
+const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+
+let rows: LogRow[] = [];
+let total = 0;
+let loadError = '';
+if (!config().db) loadError = 'The DB binding is not available.';
+else {
+  try { ({ rows, total } = await readLog({ email, status, page, pageSize: PAGE_SIZE })); }
+  catch { loadError = 'Could not read the log. Check that the database migration ran.'; }
+}
+const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+const pageHref = (p: number) => {
+  const u = new URLSearchParams();
+  if (email) u.set('email', email);
+  if (status) u.set('status', status);
+  if (p > 1) u.set('page', String(p));
+  const s = u.toString();
+  return `${base}/log${s ? '?' + s : ''}`;
+};
+const fmt = (iso: string) => iso.replace('T', ' ').slice(0, 16) + ' UTC';
+---
+
+<Layout title="Upload log">
+  <h1>Upload log</h1>
+  <p class="intro">Every submission attempt, newest first. Read-only. Emails are self-declared and not verified.</p>
+
+  <form class="filters" method="get" action={`${base}/log`} role="search" aria-label="Filter log">
+    <div class="field">
+      <label for="f-email">Submitter email</label>
+      <input id="f-email" name="email" type="search" value={email} />
+    </div>
+    <div class="field">
+      <label for="f-status">Status</label>
+      <select id="f-status" name="status">
+        <option value="" selected={!status}>All</option>
+        <option value="success" selected={status === 'success'}>Success</option>
+        <option value="failed" selected={status === 'failed'}>Failed</option>
+      </select>
+    </div>
+    <button class="btn" type="submit">Filter</button>
+    {(email || status) && <a class="btn" href={`${base}/log`}>Clear</a>}
+  </form>
+
+  {loadError ? (
+    <div class="notice notice-err" role="alert">{loadError}</div>
+  ) : rows.length === 0 ? (
+    <p>No uploads match.</p>
+  ) : (
+    <>
+      <table>
+        <caption class="sr-only">Upload attempts, {total} total</caption>
+        <thead>
+          <tr><th scope="col">Date</th><th scope="col">Submitter</th><th scope="col">Title</th><th scope="col">Status</th><th scope="col">CMS item</th></tr>
+        </thead>
+        <tbody>
+          {rows.map((r) => {
+            const link = r.status === 'success' ? cmsItemUrl(r.webflow_item_id) : null;
+            return (
+              <tr>
+                <td style="white-space:nowrap">{fmt(r.created_at)}</td>
+                <td>{r.submitter_email}</td>
+                <td>{r.title ?? '—'}</td>
+                <td>
+                  <span class={`status-${r.status}`}>{r.status === 'success' ? 'Success' : 'Failed'}</span>
+                  {r.error_message && <div class="hint">{r.error_message}</div>}
+                </td>
+                <td>{link ? <a href={link} target="_blank" rel="noopener noreferrer">Open draft</a> : '—'}</td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+      <nav class="pager" aria-label="Pagination">
+        {page > 1 && <a href={pageHref(page - 1)}>Previous</a>}
+        <span>Page {page} of {pages} · {total} total</span>
+        {page < pages && <a href={pageHref(page + 1)}>Next</a>}
+      </nav>
+    </>
+  )}
+</Layout>
